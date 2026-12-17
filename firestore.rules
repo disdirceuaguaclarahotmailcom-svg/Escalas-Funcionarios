@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Só quem tem login (Dirceu ou o acesso de visualização) pode ver
+    match /{document=**} {
+      allow read: if request.auth != null;
+    }
+    // Só o Dirceu lança, edita e apaga
+    match /dgs/{id} {
+      allow write: if request.auth != null && request.auth.token.email == 'dirceu@agrodoce.com.br';
+    }
+    match /config/{id} {
+      allow write: if request.auth != null && request.auth.token.email == 'dirceu@agrodoce.com.br';
+    }
+  }
+}
