@@ -245,6 +245,7 @@ function listen(db){
 }
 async function start(){
   if (FIREBASE_CONFIG){
+    COLS.forEach(c => { try{ const cp = JSON.parse(localStorage.getItem('esc_copia_'+c) || 'null'); if (Array.isArray(cp) && cp.length){ S[c] = cp; loaded[c] = true; COPIA = localStorage.getItem('esc_copia_em'); } }catch(e){} }); restoreSession(); render();
     try{
       const b = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
       await loadScript(b + 'firebase-app-compat.js'); await loadScript(b + 'firebase-auth-compat.js'); await loadScript(b + 'firebase-firestore-compat.js');
@@ -256,7 +257,10 @@ async function start(){
         else if (navigator.onLine) firebase.auth().signInAnonymously().catch(ouvir);
         else ouvir();
       });
-    }catch(e){ $('app').innerHTML = '<main><p>Não foi possível abrir o app. Abra uma vez com internet.</p></main>'; return; }
+    }catch(e){
+      if (COLS.some(c => loaded[c])){ COPIA = COPIA || 'antes'; render(); return; }
+      $('app').innerHTML = '<main><p>Não foi possível abrir o app. Abra uma vez com internet.</p></main>'; return;
+    }
   } else {
     loadLocal();
     if (window.claude && window.claude.use) window.claude.use('db').then(db => { if (!db) return; ART = true; fs = db; listen(db); }, () => {});
