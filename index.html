@@ -85,7 +85,7 @@ const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const COLS = ['esc_usuarios','esc_ajustes'];
 const S = {}, loaded = {}, pc = {};
 COLS.forEach(c => { S[c] = []; pc[c] = 0; });
-let ART = false, fs = null, me = null, V = 'home', P = {}, F = {};
+let COPIA = null, ART = false, fs = null, me = null, V = 'home', P = {}, F = {};
 
 const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const toUTC = s => { const [a,m,d] = s.split('-').map(Number); return Date.UTC(a, m-1, d); };
@@ -123,7 +123,7 @@ function proxFolga(u){ for (let d = addD(hoje(),1); d <= FIM; d = addD(d,1)) if 
 
 /* ===== layout ===== */
 function go(v, p){ V = v; P = p || {}; F = {}; render(); window.scrollTo(0,0); }
-function syncText(){ if (!fs) return 'Dados só neste aparelho'; if (ART) return pc.esc_ajustes ? 'Salvando…' : 'Salvo no banco do app'; return (navigator.onLine ? 'Online' : 'Sem internet') + (pc.esc_ajustes ? ' · enviando…' : ' · sincronizado'); }
+function syncText(){ if (COPIA) return 'Sem internet · mostrando os dados de ' + COPIA; if (!fs) return 'Dados só neste aparelho'; if (ART) return pc.esc_ajustes ? 'Salvando…' : 'Salvo no banco do app'; return (navigator.onLine ? 'Online' : 'Sem internet') + (pc.esc_ajustes ? ' · enviando…' : ' · sincronizado'); }
 function shell(title, sub, body, back){
   const btn = !me ? '' : back ? `<button class="hbtn" onclick="go('home')">Voltar</button>` : `<button class="hbtn" onclick="sair()">Sair</button>`;
   $('app').innerHTML = `<header><div class="logo"><img src="${LOGO}" alt="JR" style="width:30px;height:30px"></div><div class="hd-t"><b>${title}</b><small>${sub}</small></div>${btn}</header><main>${body}</main>`;
@@ -233,7 +233,11 @@ function updPin(id, v){ v = String(v).trim(); if (v.length < 4) return toast('PI
 function loadScript(src){ return new Promise((ok,er) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = er; document.head.appendChild(s); }); }
 function listen(db){
   COLS.forEach(c => db.collection(c).onSnapshot(snap => {
-    S[c] = snap.docs.map(d => d.data()); loaded[c] = true;
+    const lista = snap.docs.map(d => d.data()), cache = snap.metadata && snap.metadata.fromCache;
+    if (!cache){ S[c] = lista; COPIA = null; try{ localStorage.setItem('esc_copia_'+c, JSON.stringify(lista)); localStorage.setItem('esc_copia_em', new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})); }catch(e){} }
+    else if (lista.length) S[c] = lista;
+    else { let cp = null; try{ cp = JSON.parse(localStorage.getItem('esc_copia_'+c) || 'null'); }catch(e){} if (Array.isArray(cp) && cp.length){ S[c] = cp; COPIA = localStorage.getItem('esc_copia_em'); } else S[c] = lista; }
+    loaded[c] = true;
     pc[c] = snap.docs.filter(d => d.metadata && d.metadata.hasPendingWrites).length;
     if (!ART && c === 'esc_usuarios' && snap.metadata && !snap.metadata.fromCache) seed();
     restoreSession(); softRender();
