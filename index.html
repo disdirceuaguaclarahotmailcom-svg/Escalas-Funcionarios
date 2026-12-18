@@ -246,8 +246,12 @@ async function start(){
       await loadScript(b + 'firebase-app-compat.js'); await loadScript(b + 'firebase-auth-compat.js'); await loadScript(b + 'firebase-firestore-compat.js');
       firebase.initializeApp(FIREBASE_CONFIG); fs = firebase.firestore();
       try{ await fs.enablePersistence({synchronizeTabs:true}); }catch(e){}
-      firebase.auth().onAuthStateChanged(u => { if (!u && navigator.onLine) firebase.auth().signInAnonymously().catch(()=>{}); });
-      listen(fs);
+      let ouvindo = false; const ouvir = () => { if (!ouvindo){ ouvindo = true; listen(fs); } };
+      firebase.auth().onAuthStateChanged(u => {
+        if (u) ouvir();
+        else if (navigator.onLine) firebase.auth().signInAnonymously().catch(ouvir);
+        else ouvir();
+      });
     }catch(e){ $('app').innerHTML = '<main><p>Não foi possível abrir o app. Abra uma vez com internet.</p></main>'; return; }
   } else {
     loadLocal();
