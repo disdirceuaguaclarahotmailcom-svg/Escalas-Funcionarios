@@ -180,7 +180,7 @@ function sair(){ me = null; localStorage.removeItem('esc_user'); render(); }
 /* só o Dirceu altera; os outros administradores só visualizam */
 const podeEditar = () => !!me && (me.id === 'dirceu' || me.editor === true);
 /* equipes que cada administrador enxerga (quem não está aqui vê todas) */
-const VER = { gilmar: ['progresso'] };
+const VER = { gilmar: ['progresso'], canhoto: ['sede', 'retiro'] };
 const eqVis = () => (me && VER[me.id]) || Object.keys(BASE);
 
 /* ===== funcionário: calendário ===== */
