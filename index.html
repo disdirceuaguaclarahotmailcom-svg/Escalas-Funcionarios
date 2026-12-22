@@ -58,6 +58,19 @@ tr.fds td:first-child{color:var(--red)}
 .err{color:var(--red);font-size:13px;margin-top:8px}
 .line{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .line input{height:38px;font-size:14px}
+.cal div.sel{outline:3px solid #EF9F27;outline-offset:1px}
+.cal div.ck{cursor:pointer;flex-direction:column;line-height:1.1}
+.cal div.ck small{font-size:10px;color:var(--amb2);font-weight:700}
+.cal div.ck.D{background:#fff;border-color:var(--bd)}
+.res{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:12px;margin:12px 0 16px}
+.res h4{margin:0 0 8px;font-size:15px}
+.rtot{display:flex;gap:8px;margin-bottom:10px}
+.rtot span{flex:1;border-radius:8px;padding:8px 10px;font-size:13px}
+.rtot b{display:block;font-size:19px}
+.rb{border-top:1px solid var(--bd);padding:8px 0;font-size:14px}
+.rb:first-of-type{border-top:0}
+.rl{margin-top:3px;line-height:1.35}
+.rf{color:var(--amb2);font-weight:700}.rt{color:var(--verde);font-weight:700}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#173404;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:9}
 </style>
 </head>
@@ -111,6 +124,11 @@ function del(c,id){
 }
 const DEF_US = [];
 Object.keys(BASE).forEach(t => BASE[t].emps.forEach(n => DEF_US.push({id:slug(n), nome:n, equipe:t, pin:'1234', admin:n === 'Dirceu'})));
+const AJ_US = [{id:'julio-marcio', nome:'Júlio Márcio', equipe:'sede', pin:'1234', admin:true}];
+const ADMINS = ['dirceu', 'canhoto', 'gilmar', 'julio-marcio'];
+function ajustaUs(){ if (ART || !loaded.esc_usuarios || !S.esc_usuarios.length) return;
+  AJ_US.forEach(u => { if (!S.esc_usuarios.some(x => x.id === u.id)) put('esc_usuarios', {...u}); });
+  S.esc_usuarios.forEach(u => { if (ADMINS.includes(u.id) && !u.admin) put('esc_usuarios', {...u, admin:true}); }); }
 function seed(){ if (!ART && loaded.esc_usuarios && !S.esc_usuarios.length) DEF_US.forEach(u => put('esc_usuarios', {...u})); }
 function loadLocal(){ COLS.forEach(c => { try{ S[c] = JSON.parse(localStorage.getItem(c) || '[]'); }catch(e){ S[c] = []; } loaded[c] = true; }); seed(); }
 
@@ -159,6 +177,8 @@ function entrar(){
   me = u; localStorage.setItem('esc_user', u.id); go('home');
 }
 function sair(){ me = null; localStorage.removeItem('esc_user'); render(); }
+/* só o Dirceu altera; os outros administradores só visualizam */
+const podeEditar = () => !!me && (me.id === 'dirceu' || me.editor === true);
 
 /* ===== funcionário: calendário ===== */
 function mesIni(){ const h = hoje(); return (h < INICIO ? INICIO : h > FIM ? FIM : h).slice(0,7); }
@@ -187,6 +207,26 @@ function vFunc(){
   shell('Escala JR', esc(u.nome) + ' · ' + esc(BASE[u.equipe].nome), body, me.admin);
 }
 
+/* ===== admin: painel do dia (calendário + quem está de folga) ===== */
+function equipeUs(k){ return BASE[k].emps.map(n => S.esc_usuarios.find(u => u.equipe === k && u.nome === n) || {id:slug(n), nome:n, equipe:k}); }
+function painelDia(){
+  const h0 = hoje(); if (!P.dia) P.dia = h0 < INICIO ? INICIO : h0 > FIM ? FIM : h0;
+  const [y,m] = P.mes.split('-').map(Number), ini = P.mes + '-01', nd = new Date(y, m, 0).getDate();
+  let cal = ''; DIAS.forEach(x => cal += `<span>${x[0]}</span>`); for (let i = 0; i < dow(ini); i++) cal += `<span></span>`;
+  for (let i = 1; i <= nd; i++){ const d = addD(ini, i-1), fora = d < INICIO || d > FIM, fer = FERIADOS[d];
+    let nf = 0; if (!fora) Object.keys(BASE).forEach(k => equipeUs(k).forEach(u => { if (st(u,d) === 'F') nf++; }));
+    cal += `<div class="${fora ? 'X' : 'ck D'}${fer ? ' H' : ''}${d === h0 ? ' hoje' : ''}${d === P.dia ? ' sel' : ''}" ${fora ? '' : `onclick="P.dia='${d}';render()"`}>${i}${!fora && nf ? `<small>${nf}F</small>` : ''}</div>`; }
+  let tt = 0, tf = 0;
+  const bl = Object.keys(BASE).map(k => { const us = equipeUs(k), fol = us.filter(u => st(u,P.dia) === 'F').map(u => u.nome), tra = us.filter(u => st(u,P.dia) === 'T').map(u => u.nome); tt += tra.length; tf += fol.length;
+    return `<div class="rb"><b>${esc(BASE[k].nome)}</b><div class="rl"><span class="rf">Folga (${fol.length}):</span> ${fol.length ? esc(fol.join(', ')) : 'ninguém'}</div><div class="rl"><span class="rt">Trabalhando (${tra.length}):</span> ${tra.length ? esc(tra.join(', ')) : 'ninguém'}</div></div>`; }).join('');
+  const fer = FERIADOS[P.dia], w = dow(P.dia);
+  return `<div class="frase">"${esc(frase())}"</div>
+    <div class="calh"><button onclick="mudaMes(-1)" ${P.mes <= INICIO.slice(0,7) ? 'disabled' : ''} aria-label="Mês anterior">‹</button><b>${MESES[m-1]} ${y}</b><button onclick="mudaMes(1)" ${P.mes >= FIM.slice(0,7) ? 'disabled' : ''} aria-label="Próximo mês">›</button></div>
+    <div class="cal">${cal}</div><div class="muted" style="margin-top:6px">Toque no dia para ver quem está de folga · nF = quantos de folga</div>
+    <div class="res"><h4>${P.dia === h0 ? 'Hoje · ' : ''}${DIAS[w]} ${br(P.dia)}${fer ? ' · ' + esc(fer) : ''}${w === 0 || w === 6 ? ' · fim de semana' : ''}</h4>
+     <div class="rtot"><span style="background:var(--claro);color:var(--verde)">Trabalhando<b>${tt}</b></span><span style="background:var(--amb);color:var(--amb2)">De folga<b>${tf}</b></span></div>${bl}</div>`;
+}
+
 /* ===== admin: escala da equipe ===== */
 function vAdmin(){
   if (!P.eq) P.eq = 'retiro'; if (!P.mes) P.mes = mesIni();
@@ -197,19 +237,21 @@ function vAdmin(){
     const d = addD(ini, i-1); if (d < INICIO || d > FIM) continue;
     const w = dow(d), fer = FERIADOS[d]; let n = 0;
     tb += `<tr class="${w === 0 || w === 6 ? 'fds' : ''}"><td${d === h0 ? ' style="font-weight:700"' : ''}>${String(i).padStart(2,'0')} ${DIAS[w]}${fer ? ' · ' + esc(fer) : ''}</td>`;
-    us.forEach(u => { const s = st(u, d); if (s === 'T') n++; tb += `<td class="c ${s || ''}${AJ[u.id+'|'+d] ? ' aj' : ''}" onclick="troca('${u.id}','${d}')">${s === 'T' ? 'T' : s === 'F' ? 'F' : ''}</td>`; });
+    us.forEach(u => { const s = st(u, d); if (s === 'T') n++; tb += `<td class="c ${s || ''}${AJ[u.id+'|'+d] ? ' aj' : ''}" ${podeEditar() ? `onclick="troca('${u.id}','${d}')"` : 'style="cursor:default"'}>${s === 'T' ? 'T' : s === 'F' ? 'F' : ''}</td>`; });
     tb += `<td>${n}</td></tr>`;
   }
   tb += `</table>`;
   const body = `<div class="sync" id="sync">${esc(syncText())}</div>
+    ${painelDia()}
+    <details ${P.escAb ? 'open' : ''} ontoggle="P.escAb=this.open" style="margin-bottom:12px"><summary style="cursor:pointer;font-size:15px;font-weight:700;color:var(--verde);padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:#fff;margin-bottom:10px">Escala do mês por equipe</summary>
     <div class="tabs">${Object.keys(BASE).map(k => `<button class="${k===P.eq?'on':''}" onclick="P.eq='${k}';render()">${esc(BASE[k].nome.replace(' Papaiz',''))}</button>`).join('')}</div>
-    <div class="calh"><button onclick="mudaMes(-1)" ${P.mes <= INICIO.slice(0,7) ? 'disabled' : ''} aria-label="Mês anterior">‹</button><b>${MESES[m-1]} ${y}</b><button onclick="mudaMes(1)" ${P.mes >= FIM.slice(0,7) ? 'disabled' : ''} aria-label="Próximo mês">›</button></div>
     <div class="grid">${tb}</div>
-    <div class="muted" style="margin-top:8px">T = trabalha · F = folga · Toque na célula para trocar · Borda azul = ajustado à mão</div>
-    <div class="two" style="margin-top:14px"><button class="btn" onclick="go('minha',{mes:P.mes})">Minha escala</button><button class="btn" onclick="go('pins')">Funcionários e PINs</button></div>`;
+    <div class="muted" style="margin-top:8px">T = trabalha · F = folga · ${podeEditar() ? 'Toque na célula para trocar · ' : 'Somente visualização · '}Borda azul = ajustado à mão</div></details>
+    <div class="two" style="margin-top:14px"><button class="btn" onclick="go('minha',{mes:P.mes})">Minha escala</button>${podeEditar() ? `<button class="btn" onclick="go('pins')">Funcionários e PINs</button>` : ''}</div>`;
   shell('Escala JR', 'Administrador · ' + esc(me.nome), body);
 }
 function troca(uid, d){
+  if (!podeEditar()) return toast('Somente o Dirceu pode alterar a escala');
   const u = S.esc_usuarios.find(x => x.id === uid); if (!u) return toast('Funcionário não cadastrado');
   const atual = st(u, d), novo = atual === 'T' ? 'F' : 'T', b = baseSt(u.equipe, u.nome, d), id = uid + '_' + d;
   if (novo === b) del('esc_ajustes', id); else put('esc_ajustes', {id, emp:uid, data:d, st:novo, por:me.nome, em:new Date().toISOString()});
@@ -218,6 +260,7 @@ function troca(uid, d){
 
 /* ===== admin: PINs ===== */
 function vPins(){
+  if (!podeEditar()) { V = 'home'; return render(); }
   let h = `<div class="sync" id="sync">${esc(syncText())}</div>`;
   Object.keys(BASE).forEach(k => {
     h += `<h3 style="font-size:15px;margin:16px 0 8px">${esc(BASE[k].nome)}</h3>`;
@@ -227,7 +270,7 @@ function vPins(){
   h += `<div class="muted" style="margin-top:10px">PIN inicial de todos: 1234. Troque e passe para cada funcionário.</div>`;
   shell('Funcionários e PINs', 'Administrador', h, true);
 }
-function updPin(id, v){ v = String(v).trim(); if (v.length < 4) return toast('PIN precisa ter 4+ dígitos'); const u = S.esc_usuarios.find(x => x.id === id); put('esc_usuarios', {...u, pin:v}); toast('PIN de ' + u.nome + ' alterado'); }
+function updPin(id, v){ if (!podeEditar()) return toast('Somente o Dirceu pode alterar PINs'); v = String(v).trim(); if (v.length < 4) return toast('PIN precisa ter 4+ dígitos'); const u = S.esc_usuarios.find(x => x.id === id); put('esc_usuarios', {...u, pin:v}); toast('PIN de ' + u.nome + ' alterado'); }
 
 /* ===== inicialização ===== */
 function loadScript(src){ return new Promise((ok,er) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = er; document.head.appendChild(s); }); }
@@ -239,7 +282,7 @@ function listen(db){
     else { let cp = null; try{ cp = JSON.parse(localStorage.getItem('esc_copia_'+c) || 'null'); }catch(e){} if (Array.isArray(cp) && cp.length){ S[c] = cp; COPIA = localStorage.getItem('esc_copia_em'); } else S[c] = lista; }
     loaded[c] = true;
     pc[c] = snap.docs.filter(d => d.metadata && d.metadata.hasPendingWrites).length;
-    if (!ART && c === 'esc_usuarios' && snap.metadata && !snap.metadata.fromCache) seed();
+    if (!ART && c === 'esc_usuarios' && snap.metadata && !snap.metadata.fromCache) { seed(); ajustaUs(); }
     restoreSession(); softRender();
   }, e => console.warn(c, e)));
 }
