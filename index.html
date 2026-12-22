@@ -282,7 +282,8 @@ function listen(db){
     else { let cp = null; try{ cp = JSON.parse(localStorage.getItem('esc_copia_'+c) || 'null'); }catch(e){} if (Array.isArray(cp) && cp.length){ S[c] = cp; COPIA = localStorage.getItem('esc_copia_em'); } else S[c] = lista; }
     loaded[c] = true;
     pc[c] = snap.docs.filter(d => d.metadata && d.metadata.hasPendingWrites).length;
-    if (!ART && c === 'esc_usuarios' && snap.metadata && !snap.metadata.fromCache) { seed(); ajustaUs(); }
+    if (!ART && c === 'esc_usuarios' && snap.metadata && !snap.metadata.fromCache) seed();
+    if (!ART && c === 'esc_usuarios' && navigator.onLine) ajustaUs(); // cria Júlio Márcio e marca administradores (também quando os dados vêm da cópia do aparelho)
     restoreSession(); softRender();
   }, e => console.warn(c, e)));
 }
